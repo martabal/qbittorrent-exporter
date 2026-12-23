@@ -180,8 +180,8 @@ func LoadEnv() {
 		panic(fmt.Sprintf("%s must be an integer (check %s)", exporterPortEnv, defaultPort.Key))
 	}
 
-	if exporterPort < 0 || exporterPort > 65353 {
-		panic(fmt.Sprintf("%d must be > 0 and < 65353 (check %s)", exporterPort, defaultPort.Key))
+	if exporterPort < 0 || exporterPort > 65535 {
+		panic(fmt.Sprintf("%d must be between 0 and 65535 (check %s)", exporterPort, defaultPort.Key))
 	}
 
 	if exporterPort != defaultExporterPort {

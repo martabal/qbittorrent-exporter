@@ -2,7 +2,10 @@ package app
 
 import (
 	"os"
+	"strconv"
 	"testing"
+
+	"qbit-exp/logger"
 )
 
 func TestGetFeaturesEnabled(t *testing.T) {
@@ -296,5 +299,31 @@ func TestGetPasswordMasked(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// LoadEnv registers a flag, so it can only be called once per test binary.
+func TestLoadEnvAcceptsHighestPort(t *testing.T) { //nolint:paralleltest
+	savedQBittorrent, savedExporter, savedClient, savedLog := QBittorrent, Exporter, HttpClient, logger.Log
+
+	t.Cleanup(func() {
+		QBittorrent, Exporter, HttpClient, logger.Log = savedQBittorrent, savedExporter, savedClient, savedLog
+	})
+
+	const port = 65535
+
+	t.Setenv("EXPORTER_PORT", strconv.Itoa(port))
+
+	defer func() {
+		r := recover()
+		if r != nil {
+			t.Fatalf("LoadEnv() panicked for valid port %d: %v", port, r)
+		}
+	}()
+
+	LoadEnv()
+
+	if Exporter.Port != port {
+		t.Errorf("Exporter.Port = %d; want %d", Exporter.Port, port)
 	}
 }
