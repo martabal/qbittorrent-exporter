@@ -14,6 +14,12 @@
     {
       "matchManagers": ["mise", "dockerfile"],
       "groupName": "tools-dependencies"
+    },
+    {
+      "matchManagers": ["gomod", "dockerfile", "mise"],
+      "matchDepNames": ["go", "golang"],
+      "groupName": "go-version"
     }
-  ]
+  ],
+  "postUpdateOptions": ["gomodTidy"]
 }
