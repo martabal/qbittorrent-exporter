@@ -1,6 +1,6 @@
 [tools]
 git-cliff = "2.14.2"
-go = "1.27.4"
+go = "1.27.5"
 golangci-lint = "2.16.0"
 gotestsum = "1.13.0"
 just = "1.60.0"
