@@ -46,6 +46,7 @@ type Preferences struct {
 	MaxActiveDownloads int64 `json:"max_active_downloads"`
 	MaxActiveTorrents  int64 `json:"max_active_torrents"`
 	MaxActiveUploads   int64 `json:"max_active_uploads"`
+	MaxConnections     int64 `json:"max_connec"`
 	UpLimit            int64 `json:"up_limit"`
 }
 

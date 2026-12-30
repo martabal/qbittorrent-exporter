@@ -190,6 +190,7 @@ const (
 	globalLabelUploadRateLimit      string = "upload_rate_limit" + separator + torrentLabelBytes
 	globalLabelAltDownloadRateLimit string = "alt_download_rate_limit" + separator + torrentLabelBytes
 	globalLabelAltUploadRateLimit   string = "alt_upload_rate_limit" + separator + torrentLabelBytes
+	globalLabelMaxConnections       string = "max_connections"
 )
 
 const (
@@ -259,6 +260,7 @@ const (
 	qbittorrentGlobalMaxActiveDownloads        string = metricCatGlobal + torrentLabelHelperMaxActive + "_downloads"
 	qbittorrentGlobalMaxActiveUploads          string = metricCatGlobal + torrentLabelHelperMaxActive + "_uploads"
 	qbittorrentGlobalMaxActiveTorrents         string = metricCatGlobal + torrentLabelHelperMaxActive + separator + torrentLabelTorrents
+	qbittorrentGlobalMaxConnections            string = metricCatGlobal + globalLabelMaxConnections
 	qbittorrentGlobalDownloadRateLimitBytes    string = metricCatGlobal + globalLabelDownloadRateLimit
 	qbittorrentGlobalUploadRateLimitBytes      string = metricCatGlobal + globalLabelUploadRateLimit
 	qbittorrentGlobalAltDownloadRateLimitBytes string = metricCatGlobal + globalLabelAltDownloadRateLimit
@@ -285,6 +287,7 @@ const (
 	helpqbittorrentGlobalMaxActiveDownloads        string = "The max number of downloads allowed"
 	helpqbittorrentGlobalMaxActiveUploads          string = "The max number of active uploads allowed"
 	helpqbittorrentGlobalMaxActiveTorrents         string = "The max number of active torrents allowed"
+	helpqbittorrentGlobalMaxConnections            string = "The max number of connections allowed"
 	helpqbittorrentGlobalDownloadRateLimitBytes    string = "The global download rate limit" + BytesHelper
 	helpqbittorrentGlobalUploadRateLimitBytes      string = "The global upload rate limit" + BytesHelper
 	helpqbittorrentGlobalAltDownloadRateLimitBytes string = "The alternate download rate limit" + BytesHelper
@@ -620,6 +623,7 @@ func Preference(result *API.Preferences, r *metrics.Set) {
 		{qbittorrentGlobalMaxActiveDownloads, helpqbittorrentGlobalMaxActiveDownloads, float64(result.MaxActiveDownloads)},
 		{qbittorrentGlobalMaxActiveUploads, helpqbittorrentGlobalMaxActiveUploads, float64(result.MaxActiveUploads)},
 		{qbittorrentGlobalMaxActiveTorrents, helpqbittorrentGlobalMaxActiveTorrents, float64(result.MaxActiveTorrents)},
+		{qbittorrentGlobalMaxConnections, helpqbittorrentGlobalMaxConnections, float64(result.MaxConnections)},
 		{qbittorrentGlobalDownloadRateLimitBytes, helpqbittorrentGlobalDownloadRateLimitBytes, float64(result.DlLimit)},
 		{qbittorrentGlobalUploadRateLimitBytes, helpqbittorrentGlobalUploadRateLimitBytes, float64(result.UpLimit)},
 		{qbittorrentGlobalAltDownloadRateLimitBytes, helpqbittorrentGlobalAltDownloadRateLimitBytes, float64(result.AltDlLimit)},
