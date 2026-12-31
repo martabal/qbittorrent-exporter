@@ -121,6 +121,7 @@ func TestPreferencesUnmarshal(t *testing.T) {
 		"max_active_downloads": 5,
 		"max_active_torrents": 10,
 		"max_active_uploads": 3,
+		"max_connec": 500,
 		"up_limit": 100000
 	}`
 
@@ -133,6 +134,10 @@ func TestPreferencesUnmarshal(t *testing.T) {
 
 	if prefs.MaxActiveDownloads != 5 {
 		t.Errorf("MaxActiveDownloads: expected %d, got %d", 5, prefs.MaxActiveDownloads)
+	}
+
+	if prefs.MaxConnections != 500 {
+		t.Errorf("MaxConnections: expected %d, got %d", 500, prefs.MaxConnections)
 	}
 
 	if prefs.DlLimit != 200000 {
