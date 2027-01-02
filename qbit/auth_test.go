@@ -85,15 +85,13 @@ func TestAuthFail(t *testing.T) {
 	app.QBittorrent.LegacyAuth = &wronglegacyAuth
 	app.QBittorrent.Timeout = defaultTimeout
 
-	defer func() {
-		if r := recover(); r == nil {
-			t.Errorf("expected panic for authentication failure, got none")
-		}
-	}()
-
 	err := Auth()
 	if err == nil {
-		t.Errorf("There wasn't an error")
+		t.Fatalf("expected error for authentication failure, got none")
+	}
+
+	if !strings.Contains(err.Error(), "check your qBittorrent username / password") {
+		t.Errorf("expected credential error message, got: %s", err.Error())
 	}
 }
 
@@ -108,13 +106,10 @@ func TestAuthInvalidUrl(t *testing.T) {
 	app.QBittorrent.LegacyAuth = &legacyAuth
 	app.QBittorrent.Timeout = defaultTimeout
 
-	defer func() {
-		if r := recover(); r == nil {
-			t.Errorf("expected panic for invalid URL")
-		}
-	}()
-
-	_ = Auth()
+	err := Auth()
+	if err == nil {
+		t.Fatalf("expected an error for invalid URL, got none")
+	}
 }
 
 func TestAuthTimeout(t *testing.T) {

@@ -1,0 +1,93 @@
+amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
+
+local gofmt = new Step {
+  glob = List("**/*.go")
+  check = "test -z \"$(gofmt -l .)\""
+  fix = "gofmt -w ."
+}
+
+local build = new Step {
+  glob = List("**/*.go", "go.mod", "go.sum")
+  check = "go build ./..."
+}
+
+local test = new Step {
+  glob = List("**/*.go", "go.mod", "go.sum")
+  check = "gotestsum ./... -- -race"
+}
+
+local lint = new Step {
+  glob = List("**/*.go", ".golangci.yml")
+  check = "golangci-lint run"
+  fix = "golangci-lint run --fix"
+}
+
+local typos = new Step {
+  glob = List("**")
+  check = "typos ."
+  fix = "typos --force-exclude --write-changes"
+}
+
+local rumdl = new Step {
+  glob = List("**/*.md")
+  check = "rumdl check"
+  fix = "rumdl check --fix"
+}
+
+local hadolint = new Step {
+  glob = List("Dockerfile")
+  check = "hadolint Dockerfile"
+}
+
+local hk_validate = new Step {
+  glob = List("hk.pkl")
+  check = "hk validate --deny-warnings"
+}
+
+local mise_lock = new Step {
+  glob = List("mise.toml", "mise.lock")
+  check = "mise lock --check"
+  fix = "mise lock"
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stage = true
+    stash = "git"
+    steps {
+      ["gofmt"] = gofmt
+      ["typos"] = typos
+      ["rumdl"] = rumdl
+      ["hadolint"] = hadolint
+      ["hk-validate"] = hk_validate
+      ["mise-lock"] = mise_lock
+      ["lint"] = lint
+      ["build"] = build
+      ["test"] = test
+    }
+  }
+  ["fix"] {
+    fix = true
+    steps {
+      ["gofmt"] = gofmt
+      ["typos"] = typos
+      ["rumdl"] = rumdl
+      ["lint"] = lint
+    }
+  }
+  ["check"] {
+    steps {
+      ["gofmt"] = gofmt
+      ["typos"] = typos
+      ["rumdl"] = rumdl
+      ["hadolint"] = hadolint
+      ["hk-validate"] = hk_validate
+      ["mise-lock"] = mise_lock
+      ["lint"] = lint
+      ["build"] = build
+      ["test"] = test
+    }
+  }
+}

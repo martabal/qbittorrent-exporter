@@ -8,7 +8,7 @@ import (
 	"qbit-exp/logger"
 )
 
-func TestGetFeaturesEnabled(t *testing.T) {
+func TestGetFeaturesEnabled(t *testing.T) { //nolint:tparallel
 	t.Parallel()
 
 	tests := [...]struct {
@@ -111,8 +111,8 @@ func TestGetFeaturesEnabled(t *testing.T) {
 	}
 
 	for _, test := range tests {
+		// Not parallelized: subtests mutate the package-global Exporter.
 		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
 			// Set main features
 			Exporter.Features.EnableHighCardinality = test.features.EnableHighCardinality
 			Exporter.Features.EnableTracker = test.features.EnableTracker

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"sync"
 
@@ -19,12 +20,23 @@ import (
 	"github.com/VictoriaMetrics/metrics"
 )
 
+// scrapeMu serializes concurrent scrapes. Every HTTP request served by the
+// metrics endpoint runs in its own goroutine, so without this lock the package
+// globals below (and the qBittorrent login flow) would be accessed concurrently.
+var scrapeMu sync.Mutex
+
 // syncState holds the persistent state for delta sync.
 // Initialized on first scrape, persists between scrapes.
+// Guarded by scrapeMu.
 var syncState *deltasync.State
 
 // scrapeCount tracks number of scrapes for periodic full refresh.
+// Guarded by scrapeMu.
 var scrapeCount int64
+
+// maxTrackerConcurrency caps the number of simultaneous tracker requests
+// so a large library cannot flood qBittorrent with connections.
+const maxTrackerConcurrency = 8
 
 type QueryParams struct {
 	Key   string
@@ -91,9 +103,9 @@ func getData(r *metrics.Set, data *Data, webUIVersion *string, c chan func() (bo
 
 	body, retry, err := apiRequest(url, data.HTTPMethod, data.QueryParams)
 	if retry {
-		c <- func() (bool, error) { return true, nil }
+		logger.Debug("Retrying " + data.URL + " after re-authentication ...")
 
-		return
+		body, _, err = apiRequest(url, data.HTTPMethod, data.QueryParams)
 	}
 
 	if err != nil {
@@ -148,13 +160,16 @@ func getTrackersInfo(data *Data, c chan func() (*API.Trackers, error)) {
 func getTrackers(torrentList *API.SliceInfo, r *metrics.Set) {
 	var wg sync.WaitGroup
 
-	uniqueValues := make(map[string]struct{})
+	// Deduplicate by torrent hash: the trackers endpoint queries by hash, so
+	// deduplicating by tracker URL would drop the tracker data of every other
+	// torrent sharing that URL.
+	uniqueValues := make(map[string]struct{}, len(*torrentList))
 
 	var uniqueTrackers []UniqueTracker
 
 	for _, obj := range *torrentList {
-		if _, exists := uniqueValues[obj.Tracker]; !exists {
-			uniqueValues[obj.Tracker] = struct{}{}
+		if _, exists := uniqueValues[obj.Hash]; !exists {
+			uniqueValues[obj.Hash] = struct{}{}
 
 			uniqueTrackers = append(uniqueTrackers, UniqueTracker{Tracker: obj.Tracker, Hash: obj.Hash})
 		}
@@ -163,11 +178,16 @@ func getTrackers(torrentList *API.SliceInfo, r *metrics.Set) {
 	responses := new([]*API.Trackers)
 	tracker := make(chan func() (*API.Trackers, error), len(uniqueTrackers))
 
-	processData := func(trackerInfo *Data) {
+	processData := func(trackerInfo *Data, semaphore chan struct{}) {
 		defer wg.Done()
+
+		semaphore <- struct{}{}
+		defer func() { <-semaphore }()
 
 		getTrackersInfo(trackerInfo, tracker)
 	}
+
+	semaphore := make(chan struct{}, maxTrackerConcurrency)
 
 	for i := range uniqueTrackers {
 		var trackerInfo = Data{
@@ -185,7 +205,7 @@ func getTrackers(torrentList *API.SliceInfo, r *metrics.Set) {
 
 		wg.Add(1)
 
-		go processData(&trackerInfo)
+		go processData(&trackerInfo, semaphore)
 	}
 
 	go func() {
@@ -206,6 +226,11 @@ func getTrackers(torrentList *API.SliceInfo, r *metrics.Set) {
 }
 
 func AllRequests(r *metrics.Set) error {
+	// Serialize scrapes: concurrent requests would race on the package globals
+	// below and could trigger parallel logins to qBittorrent.
+	scrapeMu.Lock()
+	defer scrapeMu.Unlock()
+
 	var wg sync.WaitGroup
 
 	firstRequestUrl := createUrl(firstAPIRequest.URL)
@@ -217,12 +242,12 @@ func AllRequests(r *metrics.Set) error {
 		webUIVersionBytes, _, err = apiRequest(firstRequestUrl, firstAPIRequest.HTTPMethod, firstAPIRequest.QueryParams)
 	}
 
-	webUIVersion := string(webUIVersionBytes)
-	logger.Trace("WebUI API version: " + webUIVersion)
-
 	if err != nil {
 		return err
 	}
+
+	webUIVersion := string(webUIVersionBytes)
+	logger.Trace("WebUI API version: " + webUIVersion)
 
 	// Initialize sync state if needed
 	if syncState == nil {
@@ -359,7 +384,13 @@ func apiRequest(url string, method string, queryParams *[]QueryParams) ([]byte, 
 
 	req, err := http.NewRequestWithContext(ctx, method, url, nil)
 	if err != nil {
-		panic(fmt.Sprintf("%s %s", API.ErrorWithUrl, err.Error()))
+		err := fmt.Errorf("%s %w", API.ErrorWithUrl, err)
+		logger.Error(err.Error())
+
+		// Release the context explicitly: os.Exit skips deferred calls.
+		cancel()
+		//nolint:gocritic // exiting is intentional; the only remaining deferred cancel() above is a no-op
+		os.Exit(1)
 	}
 
 	if queryParams != nil {
@@ -390,13 +421,16 @@ func apiRequest(url string, method string, queryParams *[]QueryParams) ([]byte, 
 	logger.Trace("New request to " + req.URL.String())
 	resp, err := app.HttpClient.Do(req)
 
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		logger.Error(API.QbittorrentTimeOut)
-
-		return nil, false, context.DeadlineExceeded
-	}
-
+	// Check the error first: ctx.Err() can already be DeadlineExceeded by the
+	// time the context expires, even when the response completed successfully
+	// (and races the deadline) — that response should not be discarded.
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			logger.Error(API.QbittorrentTimeOut)
+
+			return nil, false, context.DeadlineExceeded
+		}
+
 		err := fmt.Errorf("%s: %w", API.ErrorConnect, err)
 		logger.Error(err.Error())
 
@@ -404,6 +438,10 @@ func apiRequest(url string, method string, queryParams *[]QueryParams) ([]byte, 
 	}
 
 	defer func() {
+		// Drain the remainder of the body so the connection can be reused
+		// instead of being closed by the transport.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<10))
+
 		err := resp.Body.Close()
 		if err != nil {
 			logger.Error(fmt.Sprintf("Error closing body %v", err))
@@ -429,7 +467,10 @@ func apiRequest(url string, method string, queryParams *[]QueryParams) ([]byte, 
 
 			logger.Warn("Cookie changed, trying to reconnect ...")
 
-			_ = Auth()
+			reauthErr := Auth()
+			if reauthErr != nil {
+				logger.Error("Re-authentication failed: " + reauthErr.Error())
+			}
 
 			return nil, true, err
 		}

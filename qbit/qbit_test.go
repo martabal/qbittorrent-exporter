@@ -447,6 +447,10 @@ func TestCustomCA(t *testing.T) {
 func TestSkipCertValidation(t *testing.T) {
 	setupMockApp()
 
+	// The mock 10ms timeout is too short for a TLS handshake to complete,
+	// especially under -race instrumentation.
+	app.QBittorrent.Timeout = 2 * time.Second
+
 	server, _ := createTlsServer(t, false, 0,
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
@@ -471,6 +475,10 @@ func TestSkipCertValidation(t *testing.T) {
 
 func TestMinTlsVersion(t *testing.T) {
 	setupMockApp()
+
+	// The mock 10ms timeout is too short for a TLS handshake to complete,
+	// especially under -race instrumentation.
+	app.QBittorrent.Timeout = 2 * time.Second
 
 	server, _ := createTlsServer(t, true, tls.VersionTLS12,
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -347,14 +347,14 @@ func getBasicAuth(basicAuthUsername *string, basicAuthPassword *string, defaultB
 			username = *basicAuthUsername
 		} else {
 			logger.Info(fmt.Sprintf("You set a basic auth password but not username (check %s and %s)",
-				defaultBasicAuth, defaultBasicAuth))
+				defaultBasicAuth, defaultBasicPassword))
 		}
 
 		if basicAuthPassword != nil {
 			password = *basicAuthPassword
 		} else {
 			logger.Info(fmt.Sprintf("You set a basic auth username but not password (check %s and %s)",
-				defaultBasicPassword, defaultBasicPassword))
+				defaultBasicPassword, defaultBasicAuth))
 		}
 
 		basicAuth = &BasicAuth{Username: username, Password: password}

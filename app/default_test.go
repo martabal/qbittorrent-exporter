@@ -6,12 +6,41 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"qbit-exp/logger"
 )
 
-var buff = &bytes.Buffer{}
+// syncBuff is a mutex-protected bytes.Buffer. Tests log into the shared
+// logger sink from parallel subtests, so writes to it must be serialized.
+type syncBuff struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuff) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.b.Write(p)
+}
+
+func (s *syncBuff) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.b.String()
+}
+
+func (s *syncBuff) Reset() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.b.Reset()
+}
+
+var buff = &syncBuff{} //nolint:exhaustruct_v5
 
 func init() {
 	logger.Log = &logger.Logger{Logger: slog.New(slog.NewTextHandler(buff, &slog.HandlerOptions{}))} //nolint:exhaustruct_v5

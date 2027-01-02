@@ -3,8 +3,11 @@ git-cliff = "2.14.2"
 go = "1.27.5"
 golangci-lint = "2.16.0"
 gotestsum = "1.13.0"
+hadolint = "2.20.0"
+hk = "2.19.0"
 just = "1.60.0"
-rumdl = "v0.4.4"
+rumdl = "0.5.0"
+typos = "1.54.1"
 
 [settings]
 experimental = true

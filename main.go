@@ -1,9 +1,15 @@
 package main
 
 import (
+	"context"
+	"crypto/hmac"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	app "qbit-exp/app"
@@ -21,7 +27,11 @@ func main() {
 	app.LoadEnv()
 
 	if app.QBittorrent.APIKey == nil {
-		_ = qbit.Auth()
+		err := qbit.Auth()
+		if err != nil {
+			logger.Error("Initial authentication failed: " + err.Error())
+			os.Exit(1)
+		}
 	}
 
 	metrics := func(w http.ResponseWriter, req *http.Request) {
@@ -48,8 +58,25 @@ func main() {
 		ReadHeaderTimeout: 3 * time.Second,
 	}
 
+	// Shut down gracefully on SIGINT/SIGTERM instead of killing in-flight
+	// scrapes abruptly.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		<-ctx.Done()
+
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		err := server.Shutdown(shutdownCtx)
+		if err != nil {
+			logger.Error("Error during shutdown: " + err.Error())
+		}
+	}()
+
 	err := server.ListenAndServe()
-	if err != nil {
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		panic(err)
 	}
 }
@@ -68,7 +95,7 @@ func metrics(w http.ResponseWriter, req *http.Request, allRequestsFunc func(*vmm
 
 	err = allRequestsFunc(metricsSet)
 	if err != nil {
-		http.Error(w, "", http.StatusServiceUnavailable)
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 	} else {
 		metricsSet.WritePrometheus(w)
 	}
@@ -84,7 +111,10 @@ func basicAuth(h http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		username, password, ok := r.BasicAuth()
 		if ok {
-			if username == app.Exporter.BasicAuth.Username && password == app.Exporter.BasicAuth.Password {
+			// Constant-time comparison to avoid leaking credentials through
+			// response timing.
+			if hmac.Equal([]byte(username), []byte(app.Exporter.BasicAuth.Username)) &&
+				hmac.Equal([]byte(password), []byte(app.Exporter.BasicAuth.Password)) {
 				h.ServeHTTP(w, r)
 
 				return

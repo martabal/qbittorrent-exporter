@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	API "qbit-exp/api"
+	"qbit-exp/logger"
 )
 
 // State holds the synchronized torrent state between scrapes.
@@ -117,6 +118,8 @@ func (s *State) applyFullUpdate(delta *API.DeltaMainData) {
 
 		err := json.Unmarshal(raw, &info)
 		if err != nil {
+			logger.Warn("Failed to unmarshal torrent " + hash + " from full sync: " + err.Error())
+
 			continue
 		}
 
@@ -150,6 +153,8 @@ func (s *State) applyDeltaUpdate(delta *API.DeltaMainData) {
 
 		err := json.Unmarshal(raw, &existing)
 		if err != nil {
+			logger.Warn("Failed to unmarshal delta for torrent " + hash + ": " + err.Error())
+
 			continue
 		}
 

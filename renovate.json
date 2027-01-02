@@ -2,6 +2,23 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "enabledManagers": ["dockerfile", "github-actions", "gomod", "mise"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the hk version in hk.pkl",
+      "managerFilePatterns": ["**/hk.pkl"],
+      "matchStrings": [
+        "github\\.com/jdx/hk/releases/download/v(?<currentValue>[\\d.]+)/hk@[\\d.]+"
+      ],
+      "autoReplaceStringTemplate": "github.com/jdx/hk/releases/download/v{{{newValue}}}/hk@{{{newValue}}}",
+      "depNameTemplate": "hk",
+      "depTypeTemplate": "hk.pkl",
+      "packageNameTemplate": "jdx/hk",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)"
+    }
+  ],
+
   "packageRules": [
     {
       "matchManagers": ["github-actions"],
@@ -19,6 +36,11 @@
       "matchManagers": ["gomod", "dockerfile", "mise"],
       "matchDepNames": ["go", "golang"],
       "groupName": "go-version"
+    },
+    {
+      "description": "Group hk.pkl with the mise hk tool version",
+      "matchPackageNames": ["jdx/hk"],
+      "groupName": "hk"
     }
   ],
   "postUpdateOptions": ["gomodTidy"]
