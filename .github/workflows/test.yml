@@ -98,6 +98,47 @@ jobs:
       - name: Run rumdl
         run: rumdl check
 
+  mise:
+    name: Mise Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          # Only install mise itself; checking the lockfile needs no tools.
+          install: false
+          # Avoid restoring an older mise that lacks `lock --check`
+          cache: false
+
+      - name: Check mise lockfile
+        run: mise lock --check
+
+  hk:
+    name: hk Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          # Only install mise itself; checking the lockfile needs no tools.
+          install: false
+          # Avoid restoring an older mise that lacks `lock --check`
+          cache: false
+
+      - name: Install hk
+        run: mise install hk
+
+      - name: Validate hk config
+        run: mise exec -- hk validate --deny-warnings
+
   typos:
     name: Typos
     runs-on: ubuntu-latest

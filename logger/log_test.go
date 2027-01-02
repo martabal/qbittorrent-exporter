@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
+// TestSetLogLevel is not parallelized because SetLogLevel mutates the
+// package-global logger.Log, which races if subtests run concurrently.
 func TestSetLogLevel(t *testing.T) {
-	t.Parallel()
-
 	tests := [...]struct {
 		name           string
 		inputLogLevel  string
@@ -30,8 +30,6 @@ func TestSetLogLevel(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
 			logLevel := SetLogLevel(tt.inputLogLevel)
 			if logLevel != tt.expectedOutput {
 				t.Errorf("expected %v, got %v", tt.expectedOutput, logLevel)
